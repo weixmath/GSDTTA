@@ -29,12 +29,14 @@ pip install -r requirements.txt
 
 Please install [PyTorch3D](https://github.com/facebookresearch/pytorch3d/blob/main/INSTALL.md) matching your PyTorch and CUDA version.
 
-### 2. Compile Custom CUDA Extensions
+### 2. Compile Custom CUDA Extensions (Optional)
 
-Compile the Chamfer Distance extension (required by GSDTTA) and backbone CUDA ops (required for PointNet++ / PCT / CurveNet):
+GSDTTA uses `extensions/chamfer_dist` for Chamfer Distance regularization. If `nvcc` is unavailable or the CUDA extension is not compiled, `extensions/chamfer_dist/__init__.py` automatically falls back to a pure-PyTorch `torch.cdist` implementation with identical output.
+
+For faster execution or `PointNet++` / `PCT` backbones, you can optionally compile the CUDA extensions:
 
 ```bash
-# Chamfer Distance (required by GSDTTA)
+# Chamfer Distance (optional; pure-PyTorch fallback is enabled automatically)
 cd extensions/chamfer_dist && python setup.py install && cd ../..
 
 # PointNet++ CUDA ops (optional, depending on backbone)
@@ -44,7 +46,10 @@ cd PCT_Pytorch/pointnet2_ops_lib && python setup.py install && cd ../..
 
 ## Data & Pretrained Source Models
 
-Place datasets and source checkpoints under `./data/` and `./cor_exp/` (or customize paths in `configs.py`):
+Place the corrupted benchmarks under `./data/` (or customize paths in `configs.py`):
+
+- **ModelNet40-C**: Download from the official [ModelNet40-C repository](https://github.com/jiachens/ModelNet40-C) (`data_<corruption>_<severity>.npy` and `label.npy`).
+- **ScanObjectNN-C**: Download from [MATE](https://github.com/mirza-m-j/MATE) or [CloudFixer](https://github.com/hwany-j/CloudFixer) (same `.npy` + `label.npy` format).
 
 ```text
 GSDTTA/
@@ -57,9 +62,7 @@ GSDTTA/
     └── scanobjectnn/<backbone>/model_best_test.pth
 ```
 
-Datasets follow [ModelNet40-C](https://github.com/jiachens/ModelNet40-C).
-
-Pretrained source checkpoints for `DGCNN` and `CurveNet` on `ModelNet40` and `ScanObjectNN` can be downloaded directly from [GitHub Releases (`v1.0.0`)](https://github.com/weixmath/GSDTTA/releases/tag/v1.0.0):
+Pretrained source checkpoints for all three paper backbones (`DGCNN`, `CurveNet`, and `PointNeXt`) on `ModelNet40` and `ScanObjectNN` can be downloaded directly from [GitHub Releases (`v1.0.0`)](https://github.com/weixmath/GSDTTA/releases/tag/v1.0.0):
 
 ```bash
 wget https://github.com/weixmath/GSDTTA/releases/download/v1.0.0/gsdtta_source_checkpoints.tar.gz

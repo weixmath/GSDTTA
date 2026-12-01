@@ -7,10 +7,13 @@
 
 import torch
 
-import chamfer
+try:
+    import chamfer
+except ImportError:
+    chamfer = None
 
 
-class ChamferFunction(torch.autograd.Function):
+class _CudaChamferFunction(torch.autograd.Function):
     @staticmethod
     def forward(ctx, xyz1, xyz2):
         dist1, dist2, idx1, idx2 = chamfer.forward(xyz1, xyz2)
@@ -23,6 +26,17 @@ class ChamferFunction(torch.autograd.Function):
         xyz1, xyz2, idx1, idx2 = ctx.saved_tensors
         grad_xyz1, grad_xyz2 = chamfer.backward(xyz1, xyz2, idx1, idx2, grad_dist1, grad_dist2)
         return grad_xyz1, grad_xyz2
+
+
+class ChamferFunction:
+    @staticmethod
+    def apply(xyz1, xyz2):
+        if chamfer is not None:
+            return _CudaChamferFunction.apply(xyz1, xyz2)
+        d2 = torch.cdist(xyz1, xyz2, p=2) ** 2
+        dist1 = d2.min(dim=-1).values
+        dist2 = d2.min(dim=-2).values
+        return dist1, dist2
 
 
 class ChamferDistanceL2(torch.nn.Module):
