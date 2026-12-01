@@ -1,15 +1,13 @@
 import random
-import spherical
-import quaternionic
 import sys
-from AWD_PSMix import *
 import torch.distributions as dist
 from all_utils import smooth_loss
-from main import get_loss
 from pc_utils import *
-sys.path.append("./emd/")
-import emd_module as emd
-import torch_harmonics as ths
+try:
+    sys.path.append("./emd/")
+    import emd_module as emd
+except ImportError:
+    emd = None
 import torch.nn.functional as F
 def cutmix_r(data_batch, cfg):
     r = np.random.rand(1)
@@ -341,6 +339,7 @@ def pgd(data_batch, model, task, loss_name, dataset_name, step=7, eps=0.05, alph
         adv_data_batch['pc'] = adv_data
         adv_data_batch['label'] = data_batch['label']
         model.zero_grad()
+        from main import get_loss
         loss = get_loss(task, loss_name, adv_data_batch, out, dataset_name)
         loss.backward()
         with torch.no_grad():
@@ -351,121 +350,3 @@ def pgd(data_batch, model, task, loss_name, dataset_name, step=7, eps=0.05, alph
             adv_data = (data + delta).detach_()
 
     return adv_data_batch
-
-def psmix(data_batch,cfg, epoch, angles):
-    points = data_batch['pc'].cuda()
-    r = np.random.rand(1)
-    if r < cfg.AUG.PROB:
-        b, n, _ = points.size()
-        points = scale_to_unit_sphere_torch(points)
-        device = points.device
-        rand_index = torch.randperm(b).cuda()
-        points_b = points[rand_index]
-        with torch.no_grad():
-            alpha, beta, gamma = angles.sample_rotation()
-            alpha, beta, gamma = alpha.cuda(), beta.cuda(), gamma.cuda()
-            fluctuation_range = (np.pi - (np.pi - np.pi / 36) * (epoch / cfg.TRAIN.num_epochs))
-            alpha_dist = dist.Normal(alpha, fluctuation_range)
-            beta_dist = dist.Normal(beta, fluctuation_range)
-            gamma_dist = dist.Normal(gamma, fluctuation_range)
-            sampled_alphas = alpha_dist.sample() % (2 * np.pi)
-            sampled_betas = beta_dist.sample() % (2 * np.pi)
-            sampled_gammas = gamma_dist.sample() % (2 * np.pi)
-
-            lmax = random.randint(15, 75)
-
-            pc_mix, w_a, w_b = generate_awd_psmix_data(points, points_b, lmax, sampled_alphas, sampled_betas,
-                                                       sampled_gammas, cfg, device)
-            data_batch['pc'] = pc_mix
-    else:
-        data_batch['pc'] = points
-    return data_batch
-
-def harmonics(data_batch, cfg, model, epoch, angles, cmd_args):
-    points = data_batch['pc'].cuda()
-    target = data_batch['label'].cuda()
-    r = np.random.rand(1)
-    if r < cfg.AUG.PROB:
-        b, n, _ = points.size()
-        points = scale_to_unit_sphere_torch(points)
-        device = points.device
-        rand_index = torch.randperm(b).cuda()
-        points_b = points[rand_index]
-        # points_b = random_rotate_one_axis_cuda(points_b)
-        target_a = target
-        target_b = target[rand_index]
-
-        with torch.no_grad():
-            alpha, beta, gamma = angles.sample_rotation()
-            alpha, beta, gamma = alpha.cuda(), beta.cuda(), gamma.cuda()
-            fluctuation_range = (np.pi - (np.pi - np.pi / 36) * (epoch / cfg.TRAIN.num_epochs))
-            alpha_dist = dist.Normal(alpha, fluctuation_range)
-            beta_dist = dist.Normal(beta, fluctuation_range)
-            gamma_dist = dist.Normal(gamma, fluctuation_range)
-            sampled_alphas = alpha_dist.sample() % (2 * np.pi)
-            sampled_betas = beta_dist.sample() % (np.pi)
-            sampled_gammas = gamma_dist.sample() % (2 * np.pi)
-            if cfg.AUG.FIXED_LMAX:
-                lmax = cfg.AUG.LMAX
-            else:
-                lmax = random.randint(15, 75)
-            # lmax = cmd_args.lmax
-            pc_mix, w_a, w_b = generate_awd_psmix_data(points, points_b, lmax, sampled_alphas, sampled_betas,
-                                                       sampled_gammas, cfg, device)
-        pred = model(pc_mix)
-
-        if cfg.EXP.MODEL_NAME == 'dgcnn':
-            # loss = smooth_loss(pred['logit'], target)
-            loss = smooth_loss(pred['logit'], target_a) * w_a + smooth_loss(pred['logit'], target_b) * w_b
-        else:
-            # loss = F.cross_entropy(pred['logit'], target)
-            loss = F.cross_entropy(pred['logit'], target_a) * w_a + F.cross_entropy(pred['logit'], target_b) * w_b
-    else:
-        pred = model(points)
-        if cfg.EXP.MODEL_NAME == 'dgcnn':
-            loss = smooth_loss(pred['logit'], target)
-        else:
-            loss = F.cross_entropy(pred['logit'], target)
-    return pred, loss
-
-def psmix_patch(data_batch, cfg, model, epoch, angles, cmd_args):
-    points = data_batch['pc'].cuda()
-    target = data_batch['label'].cuda()
-    r = np.random.rand(1)
-    if r < cfg.AUG.PROB:
-        b, n, _ = points.size()
-        points = scale_to_unit_sphere_torch(points)
-        device = points.device
-        rand_index = torch.randperm(b).cuda()
-        points_b = points[rand_index]
-        target_a = target
-        target_b = target[rand_index]
-
-        with torch.no_grad():
-            alpha, beta, gamma = angles.sample_rotation()
-            alpha, beta, gamma = alpha.cuda(), beta.cuda(), gamma.cuda()
-            fluctuation_range = (np.pi - (np.pi - np.pi / 36) * (epoch / cfg.TRAIN.num_epochs))
-            alpha_dist = dist.Normal(alpha, fluctuation_range)
-            beta_dist = dist.Normal(beta, fluctuation_range)
-            gamma_dist = dist.Normal(gamma, fluctuation_range)
-            sampled_alphas = alpha_dist.sample() % (2 * np.pi)
-            sampled_betas = beta_dist.sample() % (np.pi)
-            sampled_gammas = gamma_dist.sample() % (2 * np.pi)
-            lmax = random.randint(15, 75)
-            pc_mix, w_a, w_b = psmix_patch_emd(points, points_b, sampled_alphas, sampled_betas,
-                                                       sampled_gammas, lmax, cfg, device)
-        pred = model(pc_mix)
-
-        if cfg.EXP.MODEL_NAME == 'dgcnn':
-            # loss = smooth_loss(pred['logit'], target)
-            loss = smooth_loss(pred['logit'], target_a) * w_a + smooth_loss(pred['logit'], target_b) * w_b
-        else:
-            # loss = F.cross_entropy(pred['logit'], target)
-            loss = F.cross_entropy(pred['logit'], target_a) * w_a + F.cross_entropy(pred['logit'], target_b) * w_b
-    else:
-        pred = model(points)
-        if cfg.EXP.MODEL_NAME == 'dgcnn':
-            loss = smooth_loss(pred['logit'], target)
-        else:
-            loss = F.cross_entropy(pred['logit'], target)
-    return pred, loss

@@ -27,7 +27,7 @@ def radius_denoising(data, K):
     b, n, _ = data.shape
     # d, idx = knn(data, K)
     d, idx, _ = pytorch3d.ops.knn_points(data, data, K=K)  # idx (B, N, K)
-    w_values = torch.exp(- (d ** 2) / (0.1))
+    w_values = torch.exp(- (d ** 2) / (0.01))
     idx0 = torch.arange(0, b, device=data.device).reshape((b, 1)).expand(-1, n * K).reshape((1, b * n * K))
     idx1 = torch.arange(0, n, device=data.device).reshape((1, n, 1)).expand(b, n, K).reshape((1, b * n * K))
     idx = idx.reshape((1, b * n * K))
@@ -50,7 +50,7 @@ def eig_vector(data, K):
     b, n, _ = data.shape
     # d, idx = knn(data, K)
     d, idx, _ = pytorch3d.ops.knn_points(data, data, K=K)  # idx (B, N, K)
-    w_values = torch.exp(- (d ** 2) / (0.1))
+    w_values = torch.exp(- (d ** 2) / (0.01))
 
     idx0 = torch.arange(0, b, device=data.device).reshape((b, 1)).expand(-1, n * K).reshape((1, b * n * K))
     idx1 = torch.arange(0, n, device=data.device).reshape((1, n, 1)).expand(b, n, K).reshape((1, b * n * K))
@@ -348,6 +348,8 @@ def gft_tta(i, inp, model, adapt, cfg, cmd_args, label):
 
             else:
                 model.train()
+                if b == 1:
+                    model.apply(set_bn_eval)
                 pseudo_label = get_pseudo_labels(y_optim, model, v_pooled)
                 model = forward_and_adapt(y_optim, model, optimizer_model, pseudo_label)
                 model.eval()

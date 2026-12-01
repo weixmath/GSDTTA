@@ -530,7 +530,10 @@ class ElasticDistortion:
 
 def create_dataloader(split, cfg, cmd_args):
     num_workers = cfg.DATALOADER.num_workers
-    batch_size = 1 if cmd_args.corruption == 'upsampling' else cfg.DATALOADER.batch_size
+    if cmd_args.corruption == 'upsampling':
+        batch_size = min(cfg.DATALOADER.batch_size, 16) if cfg.ADAPT.METHOD == 'gft' else 1
+    else:
+        batch_size = cfg.DATALOADER.batch_size
     dataset_args = {
         "split": split
     }
@@ -567,11 +570,12 @@ def create_dataloader(split, cfg, cmd_args):
     if "batch_proc" not in dir(dataset):
         dataset.batch_proc = None
 
+    shuffle = (split == "train") or (cfg.EXP.DATASET in ["scanobjectnn_c", "scanobjectnn_nobg_c"])
     return DataLoader(
         dataset,
         batch_size,
         num_workers=num_workers,
-        shuffle=(split == "train"),
+        shuffle=shuffle,
         drop_last=(split == "train"),#
         pin_memory=(torch.cuda.is_available()) and (not num_workers)
     )
