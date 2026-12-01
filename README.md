@@ -57,7 +57,14 @@ GSDTTA/
     └── scanobjectnn/<backbone>/model_best_test.pth
 ```
 
-Datasets and pretrained source models follow [ModelNet40-C](https://github.com/jiachens/ModelNet40-C).
+Datasets follow [ModelNet40-C](https://github.com/jiachens/ModelNet40-C).
+
+Pretrained source checkpoints for `DGCNN` and `CurveNet` on `ModelNet40` and `ScanObjectNN` can be downloaded directly from [GitHub Releases (`v1.0.0`)](https://github.com/weixmath/GSDTTA/releases/tag/v1.0.0):
+
+```bash
+wget https://github.com/weixmath/GSDTTA/releases/download/v1.0.0/gsdtta_source_checkpoints.tar.gz
+tar -xzf gsdtta_source_checkpoints.tar.gz
+```
 
 ## Evaluation (Test-Time Adaptation)
 
