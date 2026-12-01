@@ -773,7 +773,7 @@ if __name__ == '__main__':
     parser.add_argument('--severity',type=int,default=5,
                         help="Which severity to use")
     parser.add_argument("--unmask", type=int, default=100)
-    parser.add_argument("--iter", type=int, default=5)
+    parser.add_argument("--iter", type=int, default=10)
     parser.add_argument("--gft_lr", type=float, default=1e-4)
     parser.add_argument("--beta1", type=float, default=0.3)
     parser.add_argument("--beta2", type=int, default=1000)

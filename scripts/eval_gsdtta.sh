@@ -44,6 +44,6 @@ for cor in "${CORRUPTIONS[@]}"; do
         --severity "${SEVERITY}" \
         --corruption "${cor}" \
         --unmask 100 \
-        --iter 5 \
+        --iter 10 \
         --output "${OUTPUT_PATH}"
 done
